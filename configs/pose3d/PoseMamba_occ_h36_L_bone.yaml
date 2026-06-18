@@ -1,0 +1,89 @@
+# ---------------------------------------------------------------------------
+# PoseMamba-L occlusion + bone-loss finetune — "beat 38.09mm" run.
+# Reproduces the May 21 winning recipe (38.09mm) and changes the levers that
+# matter to escape its plateau:
+#   - LR restart: 3e-5 (was 2e-5) with faster decay 0.98 (was 0.995)
+#   - bone symmetry ON: lambda_bone_sym 0.4 (was 0.0)
+#   - bigger effective batch: 16 x accum 4 = 64 (was 8 x 4 = 32)
+# Launch resumes WEIGHTS from best_epoch.bin via finetune+--pretrained/--selection
+# (fresh optimizer + fresh LR schedule; do NOT pass --resume).
+# ---------------------------------------------------------------------------
+
+# General
+train_2d: False
+no_eval: False
+finetune: True            # load model_pos weights (strict=False), fresh optimizer/LR
+partial_train: null
+
+# Training
+epochs: 20
+checkpoint_frequency: 5
+batch_size: 4             # batch 8/16 OOM on this A10G (~22GB) with 243-frame depth-20
+accum_steps: 16           # effective batch = 64 (accumulation adds no GPU memory)
+dropout: 0.0
+learning_rate: 3.0e-5     # LR restart to escape the 2e-5 plateau
+weight_decay: 0.01
+lr_decay: 0.98            # exponential per-epoch decay (3e-5 -> ~1.8e-5 by ep30)
+
+# Model (PoseMamba-L)
+backbone: "KinecMamba"
+maxlen: 243
+dim_feat: 128
+mlp_ratio: 2
+depth: 20
+att_fuse: True
+
+# Data
+data_root: /opt/dlami/nvme/posemamba/datasets/motion3d/MB3D_f243s81/
+subset_list: [H36M-SH]
+dt_file: h36m_sh_conf_cam_source_final.pkl
+clip_len: 243
+data_stride: 81
+rootrel: True
+sample_stride: 1
+num_joints: 17
+no_conf: True
+gt_2d: False
+conf_threshold: 0.1
+
+# Loss
+lambda_3d: 1.0
+lambda_scale: 0.5
+lambda_3d_velocity: 20.0
+lambda_diff: 0.5
+lambda_lv: 0.0
+lambda_lg: 0.0
+lambda_a: 0.0
+lambda_av: 0.0
+lambda_3dw: 0.0
+
+# Bone-length losses (require lib/model/loss.py bone functions — now synced)
+lambda_bone_gt: 0.5
+lambda_bone_dir: 0.3
+lambda_bone_temporal: 1.0
+lambda_bone_sym: 0.4      # CHANGED from 0.0 — anatomical L/R parity prior
+
+# Augmentation (Augmenter2D disabled; occlusion handled via use_occ_loss path)
+synthetic: False
+flip: True
+mask_ratio: 0.0
+mask_T_ratio: 0.0
+noise: False
+structured_mask: False
+mask_ratio_target: 0.25
+mask_T_ratio_target: 0.1
+mask_warmup_epochs: 10
+eval_conf_override: null
+
+# Occlusion-aware loss
+use_occ_loss: true
+occ_mode: random_joints
+occ_prob: 0.3
+occ_max_joints: 5
+occ_temporal_consistent: true
+lambda_occ: 2.0
+lambda_occ_loss: 1.0
+
+# Logging
+use_wandb: false
+name: KinecMamba_occ_bone_beat3809_L

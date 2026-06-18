@@ -1,0 +1,70 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Environment files
+.env
+.env.*
+
+# Data
+data/
+dataset/
+datasets/
+*.csv
+*.h5
+*.hdf5
+*.npz
+*.npy
+
+# Model checkpoints
+checkpoint/
+checkpoint_/
+checkpoints/
+weights/
+models/
+*.bin
+*.pth
+*.pth.tr
+*.pt
+*.ckpt
+*.onnx
+
+# Logs
+logs/
+run_logs/
+wandb/
+events.out.tfevents.*
+*.log
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Images
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.svg
+
+# Documents
+*.pdf
+
+# Posters / generated outputs
+poster/
+*.html

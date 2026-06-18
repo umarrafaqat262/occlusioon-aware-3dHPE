@@ -1,0 +1,89 @@
+# ---------------------------------------------------------------------------
+# Stage D — continuation fine-tune from Stage C with vis head + occluded emphasis.
+# Warm-start from Stage C best_both.bin:
+#   python train.py --config configs/pose3d/PoseMamba_occ_realistic_L_D.yaml \
+#     --pretrained checkpoint_/occ_realistic_C_<ts> --selection best_both.bin \
+#     --checkpoint checkpoint_/occ_realistic_D
+# Keep `no_conf` identical to Stages B/C.
+# ---------------------------------------------------------------------------
+
+# General
+train_2d: False
+no_eval: False
+finetune: True
+partial_train: null
+
+# Training
+epochs: 8
+checkpoint_frequency: 2
+batch_size: 4
+accum_steps: 16
+dropout: 0.0
+learning_rate: 3.0e-5
+weight_decay: 0.01
+lr_decay: 0.98
+
+# Model (PoseMamba-L)
+backbone: "KinecMamba"
+maxlen: 243
+dim_feat: 128
+mlp_ratio: 2
+depth: 20
+att_fuse: True
+
+# Data
+data_root: /opt/dlami/nvme/posemamba/datasets/motion3d/MB3D_f243s81/
+subset_list: [H36M-SH]
+dt_file: h36m_sh_conf_cam_source_final.pkl
+clip_len: 243
+data_stride: 81
+rootrel: True
+sample_stride: 1
+num_joints: 17
+no_conf: True             # <-- keep equal to Stages B/C
+gt_2d: False
+conf_threshold: 0.1
+
+# Loss
+lambda_3d: 1.0
+lambda_scale: 0.5
+lambda_3d_velocity: 20.0
+lambda_diff: 0.5
+lambda_lv: 0.0
+lambda_lg: 0.0
+lambda_a: 0.0
+lambda_av: 0.0
+lambda_3dw: 0.0
+lambda_bone_gt: 0.5
+lambda_bone_dir: 0.3
+lambda_bone_temporal: 1.0
+lambda_bone_sym: 0.4
+
+# Augmentation
+synthetic: False
+flip: True
+mask_ratio: 0.0
+mask_T_ratio: 0.0
+noise: False
+structured_mask: False
+eval_conf_override: null
+
+# Realistic occlusion
+occ_mode: realistic
+occ_prob: 0.0
+occ_prob_target: 0.5
+occ_warmup_epochs: 2
+occ_jitter_std: 0.08
+use_occ_loss: false
+
+# Visibility head + occluded-joint emphasis
+use_vis_head: true
+lambda_vis: 0.1
+occ_weight_lambda: 1.0
+
+# Logging
+use_wandb: true
+wandb_project: kinecmamba
+wandb_entity: null
+wandb_tags: [stage_D, vis_head, occ_weighted, KinecMamba-L]
+name: KinecMamba_occ_realistic_D

@@ -1,0 +1,101 @@
+# ---------------------------------------------------------------------------
+# Stage C2 — Proper occlusion handling + full-body anatomy, sub-SOTA clean.
+# Strategy (see plan zippy-zooming-treasure):
+#   - INIT from the strongest sub-SOTA weights (beat3809, 37.81/32.06) but TRAIN
+#     with the REALISTIC occlusion generator (limb-chain / temporal-window /
+#     multi-joint) — NOT the random_joints kind beat3809 was trained on.
+#   - vis head + occlusion token are fresh (beat3809 had none) → learned here.
+#   - Full 16-edge bone suite ON + joint-ANGLE losses ON (lambda_a/av) for
+#     whole-body anatomy, not just limb lengths.
+#   - best_both.bin gate guarantees we never SAVE a clean P1/P2 regression past
+#     the 37.81/32.06 start.
+# Launch:
+#   CUDA_VISIBLE_DEVICES=0 python train.py \
+#     --config configs/pose3d/PoseMamba_occ_realistic_L_C2.yaml \
+#     --pretrained checkpoint_/occ_bone_beat3809_2026_06_12_T_01_53_36 \
+#     --selection best_epoch.bin \
+#     --checkpoint checkpoint/occ_realistic_C2
+# ---------------------------------------------------------------------------
+
+# General
+train_2d: False
+no_eval: False
+finetune: True
+partial_train: null
+
+# Training
+epochs: 14
+checkpoint_frequency: 2
+batch_size: 4
+accum_steps: 16
+dropout: 0.0
+learning_rate: 2.0e-5     # gentler than C's 3e-5 — start is already strong
+weight_decay: 0.01
+lr_decay: 0.98
+
+# Model (PoseMamba-L)
+backbone: "KinecMamba"
+maxlen: 243
+dim_feat: 128
+mlp_ratio: 2
+depth: 20
+att_fuse: True
+
+# Data
+data_root: /opt/dlami/nvme/posemamba/datasets/motion3d/MB3D_f243s81/
+subset_list: [H36M-SH]
+dt_file: h36m_sh_conf_cam_source_final.pkl
+clip_len: 243
+data_stride: 81
+rootrel: True
+sample_stride: 1
+num_joints: 17
+no_conf: True             # 2-channel, matches beat3809 backbone weights
+gt_2d: False
+conf_threshold: 0.1
+
+# Loss — base
+lambda_3d: 1.0
+lambda_scale: 0.5
+lambda_3d_velocity: 20.0
+lambda_diff: 0.5
+lambda_lv: 0.0
+lambda_lg: 0.0
+lambda_a: 0.05            # joint-ANGLE anatomy (ON — was 0.0)
+lambda_av: 0.05           # joint-angle-velocity anatomy (ON — was 0.0)
+lambda_3dw: 0.0
+
+# Loss — full-body bone anatomy (all 16 edges: spine/hips/shoulders/head/limbs)
+lambda_bone_gt: 0.5
+lambda_bone_dir: 0.3
+lambda_bone_temporal: 1.0
+lambda_bone_sym: 0.4
+
+# Augmentation
+synthetic: False
+flip: True
+mask_ratio: 0.0
+mask_T_ratio: 0.0
+noise: False
+structured_mask: False
+eval_conf_override: null
+
+# Realistic occlusion (the PROPER kind)
+occ_mode: realistic
+occ_prob: 0.0
+occ_prob_target: 0.4      # meaningful robustness; clean eval still protected
+occ_warmup_epochs: 2
+occ_jitter_std: 0.08
+use_occ_loss: false       # occluded-joint signal comes via occ_weight_lambda below
+
+# Occluded-joint reconstruction emphasis (drives visual quality) + vis head
+use_vis_head: true
+lambda_vis: 0.1
+occ_weight_lambda: 1.0    # masked_mpjpe over occluded joints — strong on purpose
+
+# Logging
+use_wandb: true
+wandb_project: kinecmamba
+wandb_entity: null
+wandb_tags: [stage_C2, realistic_occ, vis_head, angle_anatomy, KinecMamba-L]
+name: KinecMamba_occ_realistic_C2

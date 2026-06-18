@@ -1,0 +1,106 @@
+# ---------------------------------------------------------------------------
+# Stage C3 — Realistic-occlusion robustness, NO vis head, clean P1/P2 < SOTA.
+# Lesson from C2: the vis-head BCE + angle losses perturbed the well-tuned
+# beat3809 backbone and pushed clean P1 to ~38.4 even on the clean epoch.
+# C3 fix: match beat3809's PROVEN clean recipe exactly and change ONLY the
+# occlusion type (random_joints -> realistic). This isolates the realistic-occ
+# contribution and protects clean accuracy.
+#   - vis head OFF  (occlusion_token reconstruction is independent of it — intact)
+#   - angle losses OFF (back to beat3809; bone suite still on for anatomy)
+#   - realistic occlusion @ p_target 0.30 (== beat3809's prob; realistic
+#     patterns give a robustness edge at matched probability)
+#   - occ_weight_lambda 1.0 (masked_mpjpe on occluded joints — works WITHOUT the
+#     vis head; drives occluded-joint reconstruction + visuals)
+# Selection: pick the epoch with lowest P1 whose P2 ALSO beats 32.517 (verify
+# both < SOTA: P1<38.122, P2<32.517).
+# Launch:
+#   CUDA_VISIBLE_DEVICES=0 python train.py \
+#     --config configs/pose3d/PoseMamba_occ_realistic_L_C3.yaml \
+#     --pretrained checkpoint_/occ_bone_beat3809_2026_06_12_T_01_53_36 \
+#     --selection best_epoch.bin \
+#     --checkpoint checkpoint/occ_realistic_C3
+# ---------------------------------------------------------------------------
+
+# General
+train_2d: False
+no_eval: False
+finetune: True
+partial_train: null
+
+# Training
+epochs: 18
+checkpoint_frequency: 2
+batch_size: 4
+accum_steps: 16
+dropout: 0.0
+learning_rate: 2.0e-5
+weight_decay: 0.01
+lr_decay: 0.98
+
+# Model (PoseMamba-L)
+backbone: "KinecMamba"
+maxlen: 243
+dim_feat: 128
+mlp_ratio: 2
+depth: 20
+att_fuse: True
+
+# Data
+data_root: /opt/dlami/nvme/posemamba/datasets/motion3d/MB3D_f243s81/
+subset_list: [H36M-SH]
+dt_file: h36m_sh_conf_cam_source_final.pkl
+clip_len: 243
+data_stride: 81
+rootrel: True
+sample_stride: 1
+num_joints: 17
+no_conf: True
+gt_2d: False
+conf_threshold: 0.1
+
+# Loss — base (angle losses OFF, matching beat3809)
+lambda_3d: 1.0
+lambda_scale: 0.5
+lambda_3d_velocity: 20.0
+lambda_diff: 0.5
+lambda_lv: 0.0
+lambda_lg: 0.0
+lambda_a: 0.0
+lambda_av: 0.0
+lambda_3dw: 0.0
+
+# Loss — full-body bone anatomy (all 16 edges)
+lambda_bone_gt: 0.5
+lambda_bone_dir: 0.3
+lambda_bone_temporal: 1.0
+lambda_bone_sym: 0.4
+
+# Augmentation
+synthetic: False
+flip: True
+mask_ratio: 0.0
+mask_T_ratio: 0.0
+noise: False
+structured_mask: False
+eval_conf_override: null
+
+# Realistic occlusion (the PROPER kind) — matched-prob vs beat3809's random p=0.3
+occ_mode: realistic
+occ_prob: 0.0
+occ_prob_target: 0.3
+occ_warmup_epochs: 2
+occ_jitter_std: 0.08
+use_occ_loss: false
+
+# Occluded-joint reconstruction emphasis (drives robustness + visuals)
+# Works WITHOUT the vis head (uses occ_mask from the generator, not vis logits).
+use_vis_head: false
+lambda_vis: 0.0
+occ_weight_lambda: 1.0
+
+# Logging
+use_wandb: true
+wandb_project: kinecmamba
+wandb_entity: null
+wandb_tags: [stage_C3, realistic_occ, no_vis_head, KinecMamba-L]
+name: KinecMamba_occ_realistic_C3

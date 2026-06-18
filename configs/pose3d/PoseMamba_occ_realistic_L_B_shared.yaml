@@ -1,0 +1,88 @@
+# ---------------------------------------------------------------------------
+# Stage 1 (B) — SHARED-GPU variant. Identical to PoseMamba_occ_realistic_L_B.yaml
+# except batch_size 2 + accum_steps 32 (same effective batch 64, ~half the GPU
+# memory) so it co-exists with another training run on the A10G WITHOUT OOMing
+# it. Launch (weights-only warm start from original-L):
+#   PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:128 CUDA_VISIBLE_DEVICES=0 \
+#   python train.py --config configs/pose3d/PoseMamba_occ_realistic_L_B_shared.yaml \
+#     -p checkpoint --selection PoseMamba-L-h36m.pth.tr \
+#     -c checkpoint_/occ_realistic_B
+# Also used for the bar eval of original-L via `-e checkpoint/PoseMamba-L-h36m.pth.tr`.
+# ---------------------------------------------------------------------------
+
+# General
+train_2d: False
+no_eval: False
+finetune: True
+partial_train: null
+
+# Training (shared-GPU: small batch, large accum)
+epochs: 12
+checkpoint_frequency: 2
+batch_size: 2             # half of 4 to leave headroom for the co-resident run
+accum_steps: 32           # effective batch = 64
+dropout: 0.0
+learning_rate: 3.0e-5
+weight_decay: 0.01
+lr_decay: 0.98
+
+# Model (PoseMamba-L)
+backbone: "KinecMamba"
+maxlen: 243
+dim_feat: 128
+mlp_ratio: 2
+depth: 20
+att_fuse: True
+
+# Data
+data_root: /opt/dlami/nvme/posemamba/datasets/motion3d/MB3D_f243s81/
+subset_list: [H36M-SH]
+dt_file: h36m_sh_conf_cam_source_final.pkl
+clip_len: 243
+data_stride: 81
+rootrel: True
+sample_stride: 1
+num_joints: 17
+no_conf: True             # matches original-L (2-channel)
+gt_2d: False
+conf_threshold: 0.1
+
+# Loss (baseline recipe + bone losses kept)
+lambda_3d: 1.0
+lambda_scale: 0.5
+lambda_3d_velocity: 20.0
+lambda_diff: 0.5
+lambda_lv: 0.0
+lambda_lg: 0.0
+lambda_a: 0.0
+lambda_av: 0.0
+lambda_3dw: 0.0
+lambda_bone_gt: 0.5
+lambda_bone_dir: 0.3
+lambda_bone_temporal: 1.0
+lambda_bone_sym: 0.4
+
+# Augmentation (legacy Augmenter2D disabled; realistic occlusion path used)
+synthetic: False
+flip: True
+mask_ratio: 0.0
+mask_T_ratio: 0.0
+noise: False
+structured_mask: False
+eval_conf_override: null
+
+# Realistic occlusion (Stage 1): masking ON, occ-loss weighting OFF
+occ_mode: realistic
+occ_prob: 0.0
+occ_prob_target: 0.5
+occ_warmup_epochs: 3
+occ_jitter_std: 0.08
+use_occ_loss: false
+occ_weight_lambda: 0.0
+
+use_vis_head: false
+lambda_vis: 0.0
+
+# Logging
+use_wandb: false
+name: KinecMamba_occ_realistic_B_shared
